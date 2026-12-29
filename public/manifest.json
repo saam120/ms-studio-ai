@@ -1,0 +1,26 @@
+{
+  "name": "MS Studio AI — استوديو الموسيقى الذكي",
+  "short_name": "MS Studio AI",
+  "description": "مشغّل الموسيقى والفيديو الاحترافي بالذكاء الاصطناعي — معادل 10 نطاقات، معزز صوت 300%، عزل صوت كاريوكي، كلمات متزامنة ومترجمة، بدون إنترنت.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d14",
+  "theme_color": "#6366f1",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icons/ms-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/ms-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

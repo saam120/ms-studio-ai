@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MS Logo">
+  <defs>
+    <linearGradient id="msBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131932"/>
+      <stop offset="55%" stop-color="#0B0D14"/>
+      <stop offset="100%" stop-color="#1A1230"/>
+    </linearGradient>
+    <linearGradient id="msGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4DEEC8"/>
+      <stop offset="52%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#FF6B35"/>
+    </linearGradient>
+    <filter id="msGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded App Icon Base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#msBg)" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+
+  <!-- Subtle Soundwave Arcs -->
+  <path d="M22 96 Q64 114 106 96" fill="none" stroke="url(#msGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M34 104 Q64 116 94 104" fill="none" stroke="#4DEEC8" stroke-width="2.2" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- Stylized Geometric 'M' + 'S' Monogram -->
+  <g filter="url(#msGlow)" fill="none" stroke="url(#msGrad)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- M (equalizer-inspired peaks) -->
+    <path d="M24 84 V44 L41 67 L58 44 V84"/>
+    <!-- S (fluid soundwave curve) -->
+    <path d="M101 50 C101 43 93 41 85 41 C77 41 72 45 72 52 C72 59 78 61 86 63 C95 65 103 68 103 76 C103 83 96 86 86 86 C77 86 71 83 70 78"/>
+  </g>
+
+  <!-- AI Sparkle Accent -->
+  <path d="M102 22 L104.6 28.4 L111 31 L104.6 33.6 L102 40 L99.4 33.6 L93 31 L99.4 28.4 Z" fill="#FF6B35"/>
+</svg>

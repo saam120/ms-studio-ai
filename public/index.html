@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
+    } catch {}
+  </script>
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="description" content="MS Studio AI — مشغّل الموسيقى والفيديو الاحترافي بالذكاء الاصطناعي بدون إنترنت بمعادل 10 نطاقات، معزز صوت 300%، عزل الصوت كاريوكي، كلمات متزامنة ومترجمة، ووضع الأسطوانة." />
+  <title>MS Studio AI — مشغّل الموسيقى والفيديو بالذكاء الاصطناعي</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/ms-logo.png" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Ambient & Custom Wallpaper Layers -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div id="customBgLayer" class="custom-bg-layer" aria-hidden="true"></div>
+
+  <!-- Hidden File Inputs -->
+  <input id="fileImportInput" type="file" multiple accept="audio/*,video/*,.mp3,.flac,.wav,.m4a,.opus,.aac,.ogg,.mp4,.webm,.mov,.mkv,.lrc" hidden />
+  <input id="folderImportInput" type="file" webkitdirectory directory multiple hidden />
+  <input id="lrcImportInput" type="file" accept=".lrc,.txt" hidden />
+  <input id="coverImportInput" type="file" accept="image/*" hidden />
+  <input id="wallpaperImportInput" type="file" accept="image/*" hidden />
+  <input id="wifiUploadInput" type="file" multiple accept="audio/*,video/*,.mp3,.flac,.wav,.m4a,.opus,.aac,.ogg,.mp4,.webm,.mov,.mkv,.lrc,image/*" hidden />
+  <input id="converterFileInput" type="file" accept="audio/*,video/*,.mp3,.flac,.wav,.m4a,.opus,.aac,.ogg,.mp4,.webm,.mov,.mkv,.avi" hidden />
+
+  <!-- Hidden Native Audio Element -->
+  <audio id="audioElement" preload="metadata" crossorigin="anonymous"></audio>
+
+  <!-- Drag & Drop Global Overlay -->
+  <div id="globalDropOverlay" class="dropzone" hidden style="position:fixed;inset:16px;z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;backdrop-filter:blur(20px);">
+    <div style="font-size:3rem;">🎵</div>
+    <h2 data-i18n="wifiDropFiles">اسحب الملفات هنا أو اضغط لاختيارها</h2>
+    <p data-i18n="allFormatsBadge">MP3 · FLAC · WAV · M4A · OPUS · MP4 · WEBM</p>
+  </div>
+
+  <!-- Main Responsive Application Shell -->
+  <div id="appShell" class="app-shell">
+    <!-- Sidebar Navigation (Desktop & Tablet) -->
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <img src="/icons/ms-logo.png" alt="MS Studio AI" width="40" height="40" style="border-radius:11px;display:block;object-fit:cover;" />
+        </div>
+        <div>
+          <div class="brand-name">MS Studio AI</div>
+          <div style="font-size:0.72rem;opacity:0.72;" data-i18n="offlineReady">يعمل بدون إنترنت</div>
+        </div>
+      </div>
+
+      <nav class="nav-section" aria-label="Library sections">
+        <div class="nav-list">
+          <button type="button" class="nav-item active" data-tab="songs">
+            <span>🎵</span>
+            <span data-i18n="navSongs">الأغاني</span>
+            <span class="nav-badge" id="badgeSongs">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="videos">
+            <span>🎬</span>
+            <span data-i18n="navVideos">الفيديو / MV</span>
+            <span class="nav-badge" id="badgeVideos">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="playlists">
+            <span>📑</span>
+            <span data-i18n="navPlaylists">قوائم التشغيل</span>
+            <span class="nav-badge" id="badgePlaylists">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="folders">
+            <span>📁</span>
+            <span data-i18n="navFolders">المجلدات</span>
+            <span class="nav-badge" id="badgeFolders">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="favorites">
+            <span>❤️</span>
+            <span data-i18n="navFavorites">المفضلة</span>
+            <span class="nav-badge" id="badgeFavorites">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="queue">
+            <span>📜</span>
+            <span data-i18n="navQueue">قائمة الانتظار</span>
+            <span class="nav-badge" id="badgeQueue">0</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="nav-section" style="margin-top:8px;">
+        <div class="nav-list">
+          <button type="button" class="nav-item ai-nav-btn" id="sidebarAiBtn">
+            <span>✨</span>
+            <span id="sidebarAiLabel">استوديو الذكاء الاصطناعي</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarConverterBtn">
+            <span>🔄</span>
+            <span id="sidebarConverterLabel">محوّل الصيغ (صوت / فيديو)</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarAndroidScanBtn" hidden>
+            <span>📱</span>
+            <span id="sidebarAndroidScanLabel">مسح أغاني الهاتف</span>
+          </button>
+          <a class="nav-item" id="sidebarApkLink" href="/api/android/apk" download="MS-Studio-AI.apk" style="text-decoration:none;color:inherit;">
+            <span>🤖</span>
+            <span id="sidebarApkLabel">تحميل تطبيق أندرويد (APK)</span>
+          </a>
+          <button type="button" class="nav-item" id="sidebarImportFilesBtn">
+            <span>➕</span>
+            <span data-i18n="importFiles">إضافة ملفات</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarImportFolderBtn">
+            <span>📂</span>
+            <span data-i18n="importFolder">إضافة مجلد</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarWifiBtn">
+            <span>📡</span>
+            <span data-i18n="navWifiTransfer">نقل عبر Wi-Fi</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarEqBtn">
+            <span>🎛️</span>
+            <span data-i18n="equalizer">معادل الصوت</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarThemeBtn">
+            <span>🎨</span>
+            <span data-i18n="themesAndColors">السمات والألوان</span>
+          </button>
+          <button type="button" class="nav-item" id="sidebarSleepBtn">
+            <span>🌙</span>
+            <span data-i18n="sleepTimer">مؤقت النوم</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="storage-card" style="margin-top:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;margin-bottom:6px;">
+          <span data-i18n="offlineReady">يعمل بدون إنترنت</span>
+          <span id="storageCountLabel">6</span>
+        </div>
+        <div style="height:6px;border-radius:999px;background:rgba(128,128,128,0.2);overflow:hidden;">
+          <div id="storageBarFill" class="storage-bar-fill" style="width:18%;"></div>
+        </div>
+        <div style="font-size:0.68rem;opacity:0.68;margin-top:6px;" data-i18n="allFormatsBadge">
+          MP3 · FLAC · WAV · M4A · OPUS · MP4 · WEBM
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Main Column: Header + Library -->
+    <main class="main-column">
+      <header class="top-header">
+        <div class="search-box">
+          <span aria-hidden="true">🔍</span>
+          <input id="searchInput" class="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث عن أغنية، فنان، ألبوم..." autocomplete="off" />
+          <button id="searchClearBtn" type="button" class="search-clear" hidden aria-label="Clear">✕</button>
+        </div>
+
+        <div class="header-actions">
+          <button id="headerAiBtn" type="button" class="btn ai-sparkle-btn btn-sm">
+            <span>✨</span>
+            <span id="headerAiLabel">AI Studio</span>
+          </button>
+          <button id="headerImportBtn" type="button" class="btn btn-primary btn-sm">
+            <span>＋</span>
+            <span data-i18n="importFiles">إضافة ملفات</span>
+          </button>
+          <button id="headerWifiBtn" type="button" class="icon-btn wifi-btn is-online" data-i18n-title="navWifiTransfer" title="نقل عبر Wi-Fi" aria-label="Wi-Fi Transfer">
+            📡
+          </button>
+          <button id="headerEqBtn" type="button" class="icon-btn" data-i18n-title="equalizer" title="معادل الصوت" aria-label="Equalizer">
+            🎛️
+          </button>
+          <button id="headerThemeBtn" type="button" class="icon-btn" data-i18n-title="themesAndColors" title="السمات والألوان" aria-label="Themes">
+            🎨
+          </button>
+          <button id="headerSleepBtn" type="button" class="icon-btn" data-i18n-title="sleepTimer" title="مؤقت النوم" aria-label="Sleep Timer">
+            🌙
+          </button>
+          <button id="langToggleBtn" type="button" class="btn btn-ghost btn-sm lang-toggle" data-i18n="switchLanguage">
+            English
+          </button>
+        </div>
+      </header>
+
+      <section class="library-pane">
+        <!-- Mobile Horizontal Tabs -->
+        <div class="library-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="songs" data-i18n="navSongs">الأغاني</button>
+          <button type="button" class="tab-btn" data-tab="videos" data-i18n="navVideos">الفيديو / MV</button>
+          <button type="button" class="tab-btn" data-tab="playlists" data-i18n="navPlaylists">قوائم التشغيل</button>
+          <button type="button" class="tab-btn" data-tab="folders" data-i18n="navFolders">المجلدات</button>
+          <button type="button" class="tab-btn" data-tab="favorites" data-i18n="navFavorites">المفضلة</button>
+          <button type="button" class="tab-btn" data-tab="queue" data-i18n="navQueue">قائمة الانتظار</button>
+        </div>
+
+        <div class="library-header">
+          <div>
+            <h1 id="libraryHeading" class="library-title" data-i18n="navSongs">الأغاني</h1>
+            <p id="librarySubtitle" style="font-size:0.84rem;opacity:0.72;margin:2px 0 0;"></p>
+          </div>
+          <div class="format-pills" id="formatFilterPills">
+            <button type="button" class="pill-btn active" data-filter="all">All</button>
+            <button type="button" class="pill-btn" data-filter="audio">Audio</button>
+            <button type="button" class="pill-btn" data-filter="video">MV / Video</button>
+            <button type="button" class="pill-btn" data-filter="lrc">LRC</button>
+          </div>
+        </div>
+
+        <div class="library-toolbar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="shuffleAllBtn" type="button" class="btn btn-primary shuffle-all-btn">
+              <span>🔀</span>
+              <span data-i18n="shuffleAll">تشغيل عشوائي للكل</span>
+            </button>
+            <button id="playAllBtn" type="button" class="btn btn-secondary btn-sm">
+              <span>▶</span>
+              <span data-i18n="playAll">تشغيل الكل</span>
+            </button>
+            <button id="newPlaylistBtn" type="button" class="btn btn-secondary btn-sm" hidden>
+              <span>＋</span>
+              <span data-i18n="newPlaylist">قائمة تشغيل جديدة</span>
+            </button>
+            <button id="backSubViewBtn" type="button" class="btn btn-ghost btn-sm" hidden>
+              <span>↩</span>
+              <span id="backSubViewLabel">رجوع</span>
+            </button>
+            <button id="clearQueueBtn" type="button" class="btn btn-ghost btn-sm" hidden data-i18n="clearQueue">
+              مسح قائمة الانتظار
+            </button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;">
+            <label for="sortSelect" style="font-size:0.8rem;opacity:0.7;" data-i18n="sortBy">ترتيب حسب</label>
+            <select id="sortSelect" class="sort-select">
+              <option value="addedAt" data-i18n="sortDateAdded">تاريخ الإضافة</option>
+              <option value="title" data-i18n="sortTitle">العنوان</option>
+              <option value="artist" data-i18n="sortArtist">الفنان</option>
+              <option value="duration" data-i18n="sortDuration">المدة</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Dynamic Library Content Container -->
+        <div id="libraryContent" class="track-list"></div>
+      </section>
+    </main>
+
+    <!-- Now Playing Studio Panel (Right/End Column on Desktop, Slide-up Sheet on Mobile) -->
+    <aside id="nowPlayingPanel" class="now-playing-panel" aria-label="Now Playing Studio">
+      <div class="studio-header">
+        <button id="studioCollapseBtn" type="button" class="icon-btn studio-collapse-btn" aria-label="Close Now Playing">⌄</button>
+        <div class="studio-tabs" role="tablist">
+          <button type="button" class="studio-tab active" data-stage="cover">🎵 <span id="tabLabelCover">الغلاف</span></button>
+          <button type="button" class="studio-tab" data-stage="visualizer">✨ <span id="tabLabelViz">مؤثرات</span></button>
+          <button type="button" class="studio-tab" data-stage="lyrics">📝 <span id="tabLabelLyrics">كلمات</span></button>
+          <button type="button" class="studio-tab" data-stage="video">🎬 <span>MV</span></button>
+        </div>
+        <button id="openVinylBtn" type="button" class="icon-btn" data-i18n-title="vinylMode" title="وضع الأسطوانة" aria-label="Vinyl Mode">💿</button>
+      </div>
+
+      <div class="studio-stage">
+        <!-- Stage 1: Cover Art + Adaptive Glow -->
+        <div id="stageCover" class="stage-view stage-cover active">
+          <div class="album-art-frame">
+            <div class="album-art-glow" aria-hidden="true"></div>
+            <img id="nowCoverImg" class="album-art-img" src="/icons/ms-logo.png" alt="Album Cover" />
+          </div>
+          <div class="now-meta">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;">
+              <div style="min-width:0;text-align:start;">
+                <h2 id="nowTitle" class="now-title">—</h2>
+                <p id="nowArtist" class="now-artist">—</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0;">
+                <button id="nowFavBtn" type="button" class="icon-btn fav-btn" aria-label="Favorite">♡</button>
+                <button id="nowEditTagBtn" type="button" class="icon-btn" data-i18n-title="editTagAndCover" title="تعديل البيانات والغلاف" aria-label="Edit Tags">✏️</button>
+              </div>
+            </div>
+            <div id="nowBadges" class="track-badges" style="margin-top:6px;"></div>
+          </div>
+        </div>
+
+        <!-- Stage 2: Real-Time 4-Mode Audio Visualizer -->
+        <div id="stageVisualizer" class="stage-view stage-visualizer">
+          <div class="visualizer-wrap">
+            <canvas id="visualizerCanvas" class="visualizer-canvas"></canvas>
+          </div>
+          <div class="viz-modes" id="vizModeButtons">
+            <button type="button" class="viz-mode-pill active" data-viz="harmony">Harmony</button>
+            <button type="button" class="viz-mode-pill" data-viz="bounce">Bounce</button>
+            <button type="button" class="viz-mode-pill" data-viz="rise">Rise</button>
+            <button type="button" class="viz-mode-pill" data-viz="flow">Flow</button>
+          </div>
+        </div>
+
+        <!-- Stage 3: Synced Interactive Karaoke Lyrics -->
+        <div id="stageLyrics" class="stage-view stage-lyrics">
+          <div id="lyricsContainer" class="lyrics-scroll"></div>
+          <div class="lyrics-toolbar">
+            <button id="aiTranslateLyricsQuickBtn" type="button" class="btn ai-sparkle-btn btn-sm">✨ <span id="aiTranslateQuickLabel">ترجمة AI</span></button>
+            <button id="editLyricsBtn" type="button" class="btn btn-secondary btn-sm">✏️ <span data-i18n="lyricsEditor">تعديل</span></button>
+            <button id="importLrcBtn" type="button" class="btn btn-ghost btn-sm">📥 <span data-i18n="lyricsImportLrc">LRC</span></button>
+            <button id="exportLrcBtn" type="button" class="btn btn-ghost btn-sm">📤</button>
+          </div>
+        </div>
+
+        <!-- Stage 4: MV Video Player + PiP -->
+        <div id="stageVideo" class="stage-view stage-video">
+          <div class="mv-video-wrap">
+            <video id="videoElement" class="mv-video" playsinline crossorigin="anonymous"></video>
+            <div id="mvAudioFallback" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;background:radial-gradient(circle, rgba(var(--accent-rgb), 0.25), rgba(0,0,0,0.75));">
+              <canvas id="mvCanvas" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.85;"></canvas>
+              <img id="mvFallbackCover" src="/icons/ms-logo.png" alt="" style="position:relative;z-index:2;width:112px;height:112px;border-radius:18px;box-shadow:0 16px 36px rgba(0,0,0,0.5);object-fit:cover;" />
+              <div style="position:relative;z-index:2;font-weight:700;" id="mvFallbackTitle">MV Visual Mode</div>
+            </div>
+            <div class="mv-controls-overlay">
+              <button id="pipBtn" type="button" class="btn btn-secondary btn-sm">🗗 <span data-i18n="pipMode">نافذة عائمة PiP</span></button>
+              <button id="mvFullscreenBtn" type="button" class="btn btn-secondary btn-sm">⛶ <span data-i18n="fullscreen">ملء الشاشة</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transport & DSP Quick Bar -->
+      <div class="transport-section">
+        <!-- Seek Bar + A-B Loop Indicators -->
+        <div class="progress-wrap">
+          <div class="progress-bar-track" style="position:relative;">
+            <div id="abLoopRegion" class="ab-loop-region" hidden></div>
+            <span id="abMarkerA" class="ab-marker ab-marker-a" hidden>A</span>
+            <span id="abMarkerB" class="ab-marker ab-marker-b" hidden>B</span>
+            <input id="seekSlider" class="progress-slider" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
+          </div>
+          <div class="time-row">
+            <span id="currentTimeLabel">0:00</span>
+            <span id="sleepBadge" style="font-size:0.75rem;color:var(--accent-primary);font-weight:700;" hidden></span>
+            <span id="durationLabel">0:00</span>
+          </div>
+        </div>
+
+        <!-- Primary Playback Controls -->
+        <div class="transport-main">
+          <button id="shuffleBtn" type="button" class="transport-btn" data-i18n-title="shuffle" title="تشغيل عشوائي" aria-label="Shuffle">🔀</button>
+          <button id="prevBtn" type="button" class="transport-btn" data-i18n-title="previous" title="السابق" aria-label="Previous">⏮</button>
+          <button id="playPauseBtn" type="button" class="play-pause-btn" data-i18n-title="playPause" title="تشغيل / إيقاف" aria-label="Play or Pause">▶</button>
+          <button id="nextBtn" type="button" class="transport-btn" data-i18n-title="next" title="التالي" aria-label="Next">⏭</button>
+          <button id="repeatBtn" type="button" class="transport-btn" data-i18n-title="repeat" title="التكرار" aria-label="Repeat">🔁</button>
+        </div>
+
+        <!-- Studio Feature Pills -->
+        <div class="transport-extras">
+          <button id="openAiQuickBtn" type="button" class="control-pill ai-pill">✨ AI</button>
+          <button id="speedBtn" type="button" class="control-pill" data-i18n-title="speed" title="سرعة التشغيل">1.0x</button>
+          <button id="crossfadeBtn" type="button" class="control-pill" data-i18n-title="crossfade" title="انتقال سلس">⚡ <span id="crossfadeLabel">0s</span></button>
+          <button id="abLoopBtn" type="button" class="control-pill" data-i18n-title="abLoop" title="تكرار A-B">A-B</button>
+          <button id="openEqQuickBtn" type="button" class="control-pill">🎛️ EQ</button>
+          <button id="openConverterQuickBtn" type="button" class="control-pill" title="محوّل الصيغ">🔄</button>
+          <button id="openCutterQuickBtn" type="button" class="control-pill" data-i18n-title="ringtoneCutter" title="صانع نغمة الرنين">✂️</button>
+          <button id="openSleepQuickBtn" type="button" class="control-pill" data-i18n-title="sleepTimer" title="مؤقت النوم">🌙</button>
+        </div>
+
+        <!-- Volume & 300% Booster Row -->
+        <div class="volume-row">
+          <button id="muteBtn" type="button" class="icon-btn" aria-label="Mute">🔊</button>
+          <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="Volume" />
+          <button id="boostCycleBtn" type="button" class="boost-pill" data-i18n-title="volumeBooster" title="معزز مستوى الصوت">100%</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Mobile Persistent Mini-Player -->
+  <div id="miniPlayer" class="mini-player" role="region" aria-label="Mini Player">
+    <div id="miniProgress" class="mini-player-progress" style="width:0%;"></div>
+    <img id="miniCover" class="mini-player-cover" src="/icons/ms-logo.png" alt="" />
+    <div id="miniOpenArea" class="mini-player-meta" style="cursor:pointer;">
+      <div id="miniTitle" class="track-title">—</div>
+      <div id="miniArtist" class="track-subtitle">—</div>
+    </div>
+    <div class="mini-player-controls">
+      <button id="miniPrevBtn" type="button" class="icon-btn" aria-label="Previous">⏮</button>
+      <button id="miniPlayBtn" type="button" class="icon-btn" aria-label="Play/Pause">▶</button>
+      <button id="miniNextBtn" type="button" class="icon-btn" aria-label="Next">⏭</button>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" class="mobile-nav-btn active" data-tab="songs"><span>🎵</span><small data-i18n="navSongs">الأغاني</small></button>
+    <button type="button" class="mobile-nav-btn" data-tab="videos"><span>🎬</span><small>MV</small></button>
+    <button type="button" class="mobile-nav-btn" data-tab="playlists"><span>📑</span><small data-i18n="navPlaylists">قوائم</small></button>
+    <button type="button" class="mobile-nav-btn" data-tab="favorites"><span>❤️</span><small data-i18n="navFavorites">المفضلة</small></button>
+    <button type="button" class="mobile-nav-btn" id="mobileOpenPlayerBtn"><span>💿</span><small id="mobileNavPlayerLbl">المشغّل</small></button>
+  </nav>
+
+  <!-- Full-Screen Landscape Vinyl Mode Overlay -->
+  <div id="vinylFullscreen" class="vinyl-fullscreen" aria-hidden="true">
+    <div class="vinyl-fullscreen-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:1.4rem;">💿</span>
+        <div>
+          <div id="vinylTitle" style="font-weight:800;font-size:1.1rem;">—</div>
+          <div id="vinylArtist" style="opacity:0.75;font-size:0.86rem;">—</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="vinylPrevBtn" type="button" class="icon-btn" aria-label="Previous">⏮</button>
+        <button id="vinylPlayBtn" type="button" class="icon-btn" aria-label="Play/Pause">▶</button>
+        <button id="vinylNextBtn" type="button" class="icon-btn" aria-label="Next">⏭</button>
+        <button id="closeVinylBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="close">إغلاق</button>
+      </div>
+    </div>
+    <div class="vinyl-fullscreen-body">
+      <div class="stage-vinyl">
+        <div class="vinyl-rig">
+          <div id="vinylTonearm" class="vinyl-tonearm"></div>
+          <div id="vinylDisc" class="vinyl-disc">
+            <img id="vinylLabelImg" class="vinyl-label" src="/icons/ms-logo.png" alt="" />
+            <div class="vinyl-spindle"></div>
+          </div>
+        </div>
+      </div>
+      <div id="vinylLyricsContainer" class="vinyl-lyrics-panel"></div>
+    </div>
+  </div>
+
+  <!-- ================= NATIVE MODALS (<dialog closedby="any">) ================= -->
+
+  <!-- 1. Equalizer & 300% Volume Booster Dialog -->
+  <dialog id="eqDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="eqDialogTitle">
+    <div class="dialog-header">
+      <h2 id="eqDialogTitle" class="dialog-title">🎛️ <span data-i18n="equalizer">معادل الصوت</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <!-- Presets -->
+      <div id="eqPresetsContainer" class="eq-presets"></div>
+
+      <!-- 10-Band Vertical Sliders -->
+      <div id="eqBandsGrid" class="eq-bands-grid"></div>
+
+      <!-- Bass Boost & 3D Reverb -->
+      <div class="eq-effects-grid">
+        <div class="eq-effect-card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <strong data-i18n="bassBoost">تعزيز الجهير</strong>
+            <span id="bassBoostValue">0%</span>
+          </div>
+          <input id="bassBoostSlider" type="range" min="0" max="100" value="0" style="width:100%;" />
+        </div>
+        <div class="eq-effect-card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <strong data-i18n="reverb3d">صدى ثلاثي الأبعاد</strong>
+            <span id="reverbValue">0%</span>
+          </div>
+          <input id="reverbSlider" type="range" min="0" max="100" value="0" style="width:100%;" />
+        </div>
+      </div>
+
+      <!-- 300% Volume Booster -->
+      <div style="margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong data-i18n="volumeBooster">معزز مستوى الصوت</strong>
+          <span id="eqBoostReadout" style="font-weight:800;color:var(--accent-primary);">100%</span>
+        </div>
+        <div id="boostSelector" class="boost-selector">
+          <button type="button" class="boost-option is-active" data-boost="100">100%</button>
+          <button type="button" class="boost-option" data-boost="150">150%</button>
+          <button type="button" class="boost-option level-warn" data-boost="200">200%</button>
+          <button type="button" class="boost-option level-danger" data-boost="300">300%</button>
+        </div>
+        <div id="boostWarningBanner" class="boost-warning-banner" hidden data-i18n="volumeBoosterWarning">
+          قد يؤدي رفع الصوت فوق 200% إلى تشويش الصوت أو إجهاد السماعات.
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button id="eqResetBtn" type="button" class="btn btn-ghost" data-i18n="reset">إعادة ضبط</button>
+      <button type="button" class="btn btn-primary" data-close-dialog data-i18n="done">تم</button>
+    </div>
+  </dialog>
+
+  <!-- 2. Ringtone Cutter / Audio Trimmer Dialog -->
+  <dialog id="ringtoneDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="ringtoneDialogTitle">
+    <div class="dialog-header">
+      <h2 id="ringtoneDialogTitle" class="dialog-title">✂️ <span data-i18n="ringtoneCutter">صانع نغمة الرنين</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p id="cutterTrackName" style="font-weight:700;margin-bottom:12px;"></p>
+      <div class="waveform-wrap">
+        <canvas id="cutterCanvas" class="waveform-canvas" width="640" height="140"></canvas>
+      </div>
+      <div class="cutter-ranges" style="margin-top:14px;">
+        <div class="form-field">
+          <label class="form-label" for="cutterStartRange"><span data-i18n="ringtoneStart">البداية</span>: <strong id="cutterStartLabel">0:00</strong></label>
+          <input id="cutterStartRange" type="range" min="0" max="100" step="0.1" value="10" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cutterEndRange"><span data-i18n="ringtoneEnd">النهاية</span>: <strong id="cutterEndLabel">0:15</strong></label>
+          <input id="cutterEndRange" type="range" min="0" max="100" step="0.1" value="60" />
+        </div>
+      </div>
+      <div class="cutter-readouts" style="margin-top:8px;">
+        <span><span data-i18n="ringtoneDuration">مدة النغمة</span>:</span> <strong id="cutterDurationLabel">0:15</strong>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button id="cutterPreviewBtn" type="button" class="btn btn-secondary">▶ <span data-i18n="ringtonePreview">معاينة المقطع</span></button>
+      <button id="cutterExportBtn" type="button" class="btn btn-primary">💾 <span data-i18n="ringtoneExportWav">حفظ نغمة الرنين (WAV)</span></button>
+    </div>
+  </dialog>
+
+  <!-- 3. Tag & Cover Art Editor Dialog -->
+  <dialog id="tagDialog" class="lp-dialog" closedby="any" aria-labelledby="tagDialogTitle">
+    <div class="dialog-header">
+      <h2 id="tagDialogTitle" class="dialog-title">✏️ <span data-i18n="editTagAndCover">تعديل البيانات والغلاف</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <form id="tagEditorForm" class="dialog-body">
+      <div class="tag-cover-picker">
+        <img id="tagCoverPreview" class="tag-cover-preview" src="/icons/ms-logo.png" alt="" />
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button id="tagChangeCoverBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="tagChangeCover">تغيير صورة الغلاف</button>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:14px;">
+        <div class="form-field">
+          <label class="form-label" for="tagTitleInput" data-i18n="tagTitle">عنوان الأغنية</label>
+          <input id="tagTitleInput" class="form-input" type="text" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tagArtistInput" data-i18n="tagArtist">اسم الفنان</label>
+          <input id="tagArtistInput" class="form-input" type="text" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tagAlbumInput" data-i18n="tagAlbum">الألبوم</label>
+          <input id="tagAlbumInput" class="form-input" type="text" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tagFolderInput" data-i18n="navFolders">المجلد</label>
+          <input id="tagFolderInput" class="form-input" type="text" />
+        </div>
+      </div>
+    </form>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog data-i18n="cancel">إلغاء</button>
+      <button id="tagSaveBtn" type="button" class="btn btn-primary" data-i18n="save">حفظ</button>
+    </div>
+  </dialog>
+
+  <!-- 4. Synced Lyrics Editor Dialog -->
+  <dialog id="lyricsEditorDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="lyricsEditorTitle">
+    <div class="dialog-header">
+      <h2 id="lyricsEditorTitle" class="dialog-title">📝 <span data-i18n="lyricsEditor">تعديل الكلمات المتزامنة</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button id="stampTimeBtn" type="button" class="btn btn-secondary btn-sm">⏱ <span data-i18n="lyricsStampTime">ختم الوقت الحالي</span></button>
+        <button id="nudgeMinusBtn" type="button" class="btn btn-ghost btn-sm">-100ms</button>
+        <button id="nudgePlusBtn" type="button" class="btn btn-ghost btn-sm">+100ms</button>
+        <button id="modalImportLrcBtn" type="button" class="btn btn-ghost btn-sm">📥 <span data-i18n="lyricsImportLrc">استيراد LRC</span></button>
+      </div>
+      <textarea id="lyricsTextarea" class="form-textarea" rows="12" dir="auto" data-i18n-placeholder="lyricsPlaceholder" placeholder="[00:12.50] اكتب سطر الكلمات هنا..."></textarea>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog data-i18n="cancel">إلغاء</button>
+      <button id="saveLyricsBtn" type="button" class="btn btn-primary" data-i18n="save">حفظ</button>
+    </div>
+  </dialog>
+
+  <!-- 5. Themes & Adaptive Colors Dialog -->
+  <dialog id="themeDialog" class="lp-dialog" closedby="any" aria-labelledby="themeDialogTitle">
+    <div class="dialog-header">
+      <h2 id="themeDialogTitle" class="dialog-title">🎨 <span data-i18n="themesAndColors">السمات والألوان</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <label class="form-label" data-i18n="themeMode">مظهر التطبيق</label>
+      <div id="schemeSegmented" class="scheme-segmented" style="margin-bottom:16px;">
+        <button type="button" class="scheme-option active" data-scheme="system" data-i18n="themeSystem">النظام</button>
+        <button type="button" class="scheme-option" data-scheme="dark" data-i18n="themeDark">داكن</button>
+        <button type="button" class="scheme-option" data-scheme="light" data-i18n="themeLight">فاتح</button>
+      </div>
+
+      <div class="switch-row" style="margin-bottom:16px;">
+        <div>
+          <strong data-i18n="adaptiveColors">ألوان متكيفة من الغلاف</strong>
+        </div>
+        <input id="adaptiveToggle" type="checkbox" class="toggle-switch" checked />
+      </div>
+
+      <label class="form-label" data-i18n="accentColor">اللون الأساسي</label>
+      <div id="swatchGrid" class="swatch-grid" style="margin-bottom:16px;">
+        <button type="button" class="swatch-btn active" data-color="#2596ff" style="background:#2596ff;" aria-label="Sky Blue"></button>
+        <button type="button" class="swatch-btn" data-color="#4deec8" style="background:#4deec8;" aria-label="Mint Cyan"></button>
+        <button type="button" class="swatch-btn" data-color="#ff6b35" style="background:#ff6b35;" aria-label="Sunset Orange"></button>
+        <button type="button" class="swatch-btn" data-color="#ff4f7b" style="background:#ff4f7b;" aria-label="Rose Pink"></button>
+        <button type="button" class="swatch-btn" data-color="#8b5cf6" style="background:#8b5cf6;" aria-label="Electric Violet"></button>
+        <button type="button" class="swatch-btn" data-color="#10b981" style="background:#10b981;" aria-label="Emerald Green"></button>
+      </div>
+
+      <label class="form-label" data-i18n="customBackground">خلفية مخصصة</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+        <button id="uploadWallpaperBtn" type="button" class="btn btn-secondary btn-sm">🖼️ <span data-i18n="customBackground">خلفية مخصصة</span></button>
+        <button id="removeWallpaperBtn" type="button" class="btn btn-ghost btn-sm" data-i18n="removeBackground">إزالة الخلفية</button>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="wallpaperBlurSlider" data-i18n="backgroundBlur">تمويه الخلفية</label>
+        <input id="wallpaperBlurSlider" type="range" min="0" max="40" value="18" />
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button id="themeResetBtn" type="button" class="btn btn-ghost" data-i18n="reset">إعادة ضبط</button>
+      <button type="button" class="btn btn-primary" data-close-dialog data-i18n="done">تم</button>
+    </div>
+  </dialog>
+
+  <!-- 6. Sleep Timer Dialog -->
+  <dialog id="sleepDialog" class="lp-dialog dialog-sm" closedby="any" aria-labelledby="sleepDialogTitle">
+    <div class="dialog-header">
+      <h2 id="sleepDialogTitle" class="dialog-title">🌙 <span data-i18n="sleepTimer">مؤقت النوم</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div id="sleepCountdownDisplay" class="sleep-countdown" hidden>00:00</div>
+      <div class="sleep-presets" id="sleepPresets">
+        <button type="button" class="sleep-chip" data-minutes="15">15m</button>
+        <button type="button" class="sleep-chip" data-minutes="30">30m</button>
+        <button type="button" class="sleep-chip" data-minutes="45">45m</button>
+        <button type="button" class="sleep-chip" data-minutes="60">60m</button>
+        <button type="button" class="sleep-chip" data-minutes="end" data-i18n="sleepTimerEndOfTrack">عند نهاية الأغنية الحالية</button>
+      </div>
+      <div class="sleep-custom-row" style="margin-top:12px;">
+        <input id="sleepCustomMinutes" class="form-input" type="number" min="1" max="360" placeholder="20" />
+        <button id="sleepCustomStartBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="sleepTimerStart">بدء المؤقت</button>
+      </div>
+      <p style="font-size:0.78rem;opacity:0.72;margin-top:10px;" data-i18n="sleepTimerFadeHint">
+        ينخفض الصوت تدريجياً خلال آخر 10 ثوانٍ قبل الإيقاف.
+      </p>
+    </div>
+    <div class="dialog-footer">
+      <button id="sleepCancelBtn" type="button" class="btn btn-ghost" data-i18n="sleepTimerCancel">إلغاء المؤقت</button>
+      <button type="button" class="btn btn-primary" data-close-dialog data-i18n="close">إغلاق</button>
+    </div>
+  </dialog>
+
+  <!-- 7. Playlist Create / Add Dialog -->
+  <dialog id="playlistDialog" class="lp-dialog dialog-sm" closedby="any" aria-labelledby="playlistDialogTitle">
+    <div class="dialog-header">
+      <h2 id="playlistDialogTitle" class="dialog-title">📑 <span data-i18n="newPlaylist">قائمة تشغيل جديدة</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div id="playlistPickList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+      <div class="form-field">
+        <input id="playlistNameInput" class="form-input" type="text" data-i18n-placeholder="playlistNamePlaceholder" placeholder="أدخل اسم قائمة التشغيل..." />
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog data-i18n="cancel">إلغاء</button>
+      <button id="playlistCreateBtn" type="button" class="btn btn-primary" data-i18n="playlistCreate">إنشاء القائمة</button>
+    </div>
+  </dialog>
+
+  <!-- 8. Wi-Fi File Transfer Hub Dialog -->
+  <dialog id="wifiDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="wifiDialogTitle">
+    <div class="dialog-header">
+      <h2 id="wifiDialogTitle" class="dialog-title">📡 <span data-i18n="wifiTransferTitle">نقل الملفات عبر Wi-Fi</span></h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p style="font-size:0.86rem;opacity:0.8;margin-bottom:12px;" data-i18n="wifiTransferDesc">
+        افتح هذا الرابط من هاتفك أو جهازك الآخر على نفس الشبكة لرفع الأغاني والفيديوهات مباشرة.
+      </p>
+      <div class="wifi-url-card">
+        <div>
+          <div id="wifiTransferUrl" class="wifi-url-text">http://localhost:8080</div>
+          <div id="wifiIpList" class="wifi-ip-list"></div>
+        </div>
+        <button id="wifiCopyUrlBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="wifiCopyUrl">نسخ الرابط</button>
+      </div>
+
+      <div id="wifiDropzone" class="dropzone" style="margin-top:14px;cursor:pointer;">
+        <div style="font-size:2rem;">📤</div>
+        <div style="font-weight:700;" data-i18n="wifiDropFiles">اسحب الملفات هنا أو اضغط لاختيارها</div>
+        <div style="font-size:0.75rem;opacity:0.7;" data-i18n="allFormatsBadge">MP3 · FLAC · WAV · M4A · OPUS · MP4 · WEBM</div>
+        <div id="wifiUploadProgress" class="upload-progress" hidden style="margin-top:10px;width:100%;">
+          <div id="wifiUploadProgressBar" class="upload-progress-bar" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="wifiTransferList" class="transfer-list" style="margin-top:14px;"></div>
+    </div>
+    <div class="dialog-footer">
+      <button id="wifiRefreshBtn" type="button" class="btn btn-ghost">🔄 Refresh</button>
+      <button type="button" class="btn btn-primary" data-close-dialog data-i18n="done">تم</button>
+    </div>
+  </dialog>
+
+  <!-- 9. LarkPulse AI Studio Dialog -->
+  <dialog id="aiDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="aiDialogTitle">
+    <div class="dialog-header">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 id="aiDialogTitle" class="dialog-title">✨ <span id="aiModalTitleText">استوديو الذكاء الاصطناعي</span></h2>
+        <span id="aiEngineBadge" class="badge badge-hq">AI DSP Ready</span>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="ai-tabs" id="aiStudioTabs" role="tablist">
+        <button type="button" class="ai-tab active" data-ai-tab="dj">🤖 <span id="aiTabDjLabel">مساعد DJ الذكي</span></button>
+        <button type="button" class="ai-tab" data-ai-tab="master">🎚️ <span id="aiTabMasterLabel">ماسترينغ الصوت</span></button>
+        <button type="button" class="ai-tab" data-ai-tab="vocal">🎤 <span id="aiTabVocalLabel">عزل الصوت</span></button>
+        <button type="button" class="ai-tab" data-ai-tab="lyrics">📝 <span id="aiTabLyricsLabel">كلمات ذكية</span></button>
+      </div>
+
+      <!-- AI Tab 1: Bilingual AI Music DJ Chat -->
+      <div id="aiPanelDj" class="ai-panel active">
+        <div id="aiQuickChips" class="ai-quick-chips">
+          <button type="button" class="preset-chip" data-ai-prompt="سوّي لي قائمة هادية للدراسة والمطر">🎧 قائمة هادئة للدراسة</button>
+          <button type="button" class="preset-chip" data-ai-prompt="أبي حماس وطاقة للتمرين">🔥 حماس للتمرين</button>
+          <button type="button" class="preset-chip" data-ai-prompt="أغاني شرقية ليلية مع صوت عود">🌙 طرب شرقي ليلي</button>
+          <button type="button" class="preset-chip" data-ai-prompt="فعّل وضع الكاريوكي وعزل صوت المغني">🎤 تفعيل الكاريوكي</button>
+          <button type="button" class="preset-chip" data-ai-prompt="رتّب قائمة الانتظار بأسلوب DJ حسب الـ BPM">🔀 ترتيب DJ تناغمي</button>
+          <button type="button" class="preset-chip" data-ai-prompt="شغّل مؤقت النوم 20 دقيقة واجعل الصوت دافئ">😴 نوم دافئ 20د</button>
+        </div>
+        <div id="aiChatFeed" class="ai-chat-feed"></div>
+        <form id="aiChatForm" class="ai-chat-form">
+          <input id="aiChatInput" class="form-input" type="text" placeholder="اطلب من الذكاء الاصطناعي... مثل: قائمة هادئة للدراسة أو اضبط الصوت للسيارة" autocomplete="off" />
+          <button id="aiChatSendBtn" type="submit" class="btn ai-sparkle-btn">✨ <span id="aiSendLabel">تنفيذ</span></button>
+        </form>
+      </div>
+
+      <!-- AI Tab 2: Real-Time Audio DNA & AI Auto-Mastering -->
+      <div id="aiPanelMaster" class="ai-panel">
+        <div class="ai-dna-header">
+          <div>
+            <strong id="aiDnaTrackTitle">—</strong>
+            <div id="aiDnaMoodText" style="font-size:0.82rem;opacity:0.78;margin-top:2px;">—</div>
+          </div>
+          <button id="aiReanalyzeBtn" type="button" class="btn btn-secondary btn-sm">🔬 <span id="aiAnalyzeBtnLabel">تحليل الصوت</span></button>
+        </div>
+
+        <div class="ai-stats-grid">
+          <div class="ai-stat-card"><small>BPM</small><strong id="aiStatBpm">—</strong></div>
+          <div class="ai-stat-card"><small id="aiStatEnergyLbl">الطاقة</small><strong id="aiStatEnergy">—</strong></div>
+          <div class="ai-stat-card"><small id="aiStatWarmthLbl">الدفء</small><strong id="aiStatWarmth">—</strong></div>
+          <div class="ai-stat-card"><small id="aiStatLoudLbl">الديناميكية</small><strong id="aiStatDynamic">—</strong></div>
+        </div>
+
+        <div class="ai-spectrum-card">
+          <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px;" id="aiSpectrumTitle">البصمة الترددية الحقيقية (Audio DNA)</div>
+          <div class="ai-dna-bars" id="aiDnaBars">
+            <div class="ai-dna-bar-col"><div class="ai-dna-bar-track"><div id="dnaBarSub" class="ai-dna-bar-fill" style="height:50%;"></div></div><small>Sub</small></div>
+            <div class="ai-dna-bar-col"><div class="ai-dna-bar-track"><div id="dnaBarBass" class="ai-dna-bar-fill" style="height:65%;"></div></div><small>Bass</small></div>
+            <div class="ai-dna-bar-col"><div class="ai-dna-bar-track"><div id="dnaBarMid" class="ai-dna-bar-fill" style="height:70%;"></div></div><small>Mids</small></div>
+            <div class="ai-dna-bar-col"><div class="ai-dna-bar-track"><div id="dnaBarPres" class="ai-dna-bar-fill" style="height:60%;"></div></div><small>Vocal</small></div>
+            <div class="ai-dna-bar-col"><div class="ai-dna-bar-track"><div id="dnaBarAir" class="ai-dna-bar-fill" style="height:55%;"></div></div><small>Air</small></div>
+          </div>
+        </div>
+
+        <div class="ai-master-profiles" id="aiMasterProfiles">
+          <button type="button" class="preset-chip active" data-master-profile="auto">✨ تلقائي (Auto)</button>
+          <button type="button" class="preset-chip" data-master-profile="headphones">🎧 سماعات رأس</button>
+          <button type="button" class="preset-chip" data-master-profile="car">🚗 سيارة</button>
+          <button type="button" class="preset-chip" data-master-profile="club">🔊 حفلة / نادي</button>
+          <button type="button" class="preset-chip" data-master-profile="night">🌙 ليلي هادئ</button>
+          <button type="button" class="preset-chip" data-master-profile="vocal">🎙️ وضوح الغناء</button>
+          <button type="button" class="preset-chip" data-master-profile="studio">🎚️ استوديو</button>
+        </div>
+
+        <p id="aiMasterExplanation" style="font-size:0.84rem;opacity:0.85;margin:6px 0;"></p>
+        <button id="aiApplyMasterBtn" type="button" class="btn ai-sparkle-btn" style="width:100%;">✨ <span id="aiApplyMasterLabel">تطبيق الماسترينغ الذكي على المعادل فوراً</span></button>
+      </div>
+
+      <!-- AI Tab 3: Real-Time AI Vocal Remover & Karaoke Studio -->
+      <div id="aiPanelVocal" class="ai-panel">
+        <p id="aiVocalDesc" style="font-size:0.86rem;opacity:0.84;margin-bottom:12px;">
+          عزل صوت المغني بالوقت الفعلي للغناء (كاريوكي) مع الحفاظ على قوة البيس، أو إبراز الصوت البشري للبودكاست والكلمات.
+        </p>
+        <div class="scheme-segmented" id="aiVocalModeButtons" style="margin-bottom:16px;">
+          <button type="button" class="scheme-option active" data-vocal-mode="normal">🎵 <span id="vocalNormalLbl">صوت عادي</span></button>
+          <button type="button" class="scheme-option" data-vocal-mode="karaoke">🎤 <span id="vocalKaraokeLbl">كاريوكي (عزل المغني)</span></button>
+          <button type="button" class="scheme-option" data-vocal-mode="vocal">🎙️ <span id="vocalFocusLbl">إبراز الغناء</span></button>
+        </div>
+        <div class="eq-effect-card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <strong id="vocalIntensityLabel">شدة المعالجة الذكية</strong>
+            <span id="vocalIntensityValue">85%</span>
+          </div>
+          <input id="vocalIntensitySlider" type="range" min="0" max="100" value="85" style="width:100%;" />
+        </div>
+      </div>
+
+      <!-- AI Tab 4: AI Synced Lyrics Translator & Generator -->
+      <div id="aiPanelLyrics" class="ai-panel">
+        <p id="aiLyricsDesc" style="font-size:0.86rem;opacity:0.84;margin-bottom:12px;">
+          ترجمة الكلمات المتزامنة تلقائياً إلى ثنائية اللغة (عربي ↔ إنجليزي) مع الحفاظ على كل التوقيتات، أو توليد ومزامنة كلمات جديدة للمقطع الحالي.
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;">
+          <button id="aiLyricsTranslateArBtn" type="button" class="btn ai-sparkle-btn">🌍 <span id="aiTransArLbl">ترجمة ثنائية اللغة (تلقائي)</span></button>
+          <button id="aiLyricsGenerateBtn" type="button" class="btn btn-secondary">✨ <span id="aiGenLrcLbl">توليد كلمات متزامنة AI</span></button>
+          <button id="aiLyricsAutoSyncBtn" type="button" class="btn btn-secondary">⏱ <span id="aiSyncLrcLbl">مزامنة نص عادي تلقائياً</span></button>
+        </div>
+        <textarea id="aiLyricsPreviewArea" class="form-textarea" rows="7" dir="auto" placeholder="الصق كلمات عادية هنا لمزامنتها تلقائياً، أو اضغط على أحد أزرار الذكاء الاصطناعي أعلاه..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button id="aiApplyLyricsBtn" type="button" class="btn btn-primary">💾 <span id="aiSaveLyricsLbl">حفظ وتطبيق على الأغنية</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-primary" data-close-dialog data-i18n="done">تم</button>
+    </div>
+  </dialog>
+
+  <!-- 10. Studio Audio & Video Format Converter Dialog -->
+  <dialog id="converterDialog" class="lp-dialog dialog-lg" closedby="any" aria-labelledby="converterDialogTitle">
+    <div class="dialog-header">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 id="converterDialogTitle" class="dialog-title">🔄 <span id="converterModalTitleText">محوّل صيغ الصوت والفيديو</span></h2>
+        <span id="converterEngineBadge" class="badge badge-hq">FFmpeg Studio</span>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <!-- Source File Card -->
+      <div class="converter-source-card">
+        <div style="min-width:0;">
+          <div style="font-size:0.75rem;opacity:0.72;" id="converterSourceHint">الملف المحدد للتحويل</div>
+          <strong id="converterSourceName" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</strong>
+        </div>
+        <button id="converterPickFileBtn" type="button" class="btn btn-secondary btn-sm">📂 <span id="converterPickFileLbl">اختر ملف من الجهاز</span></button>
+      </div>
+
+      <!-- Audio vs Video Output Category -->
+      <div class="scheme-segmented" id="converterCategoryTabs" style="margin:12px 0;">
+        <button type="button" class="scheme-option active" data-conv-cat="audio">🎵 <span id="convCatAudioLbl">تحويل لصوت / استخراج صوت</span></button>
+        <button type="button" class="scheme-option" data-conv-cat="video">🎬 <span id="convCatVideoLbl">تحويل لفيديو / إنشاء MV</span></button>
+      </div>
+
+      <!-- Format Cards Grid -->
+      <div id="converterFormatsGrid" class="converter-formats-grid"></div>
+
+      <!-- Quality Settings -->
+      <div class="form-grid" style="margin-top:14px;">
+        <div class="form-field">
+          <label class="form-label" for="converterBitrateSelect" id="convBitrateLbl">جودة الصوت (Bitrate)</label>
+          <select id="converterBitrateSelect" class="form-input">
+            <option value="320k">320 kbps (أعلى جودة استوديو)</option>
+            <option value="256k">256 kbps (جودة ممتازة)</option>
+            <option value="192k" selected>192 kbps (متوازن)</option>
+            <option value="128k">128 kbps (حجم أصغر)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="converterSampleRateSelect" id="convSampleRateLbl">معدل التردد (Sample Rate)</label>
+          <select id="converterSampleRateSelect" class="form-input">
+            <option value="48000">48 kHz (Hi-Fi Studio)</option>
+            <option value="44100" selected>44.1 kHz (CD Quality)</option>
+            <option value="22050">22.05 kHz (Compact)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="converterChannelsSelect" id="convChannelsLbl">القنوات الصوتية</label>
+          <select id="converterChannelsSelect" class="form-input">
+            <option value="2" selected>Stereo (ستيريو)</option>
+            <option value="1">Mono (أحادي)</option>
+          </select>
+        </div>
+        <div class="form-field" id="converterResolutionField" hidden>
+          <label class="form-label" for="converterResSelect" id="convResLbl">دقة الفيديو</label>
+          <select id="converterResSelect" class="form-input">
+            <option value="original" selected>الأصلية (Original)</option>
+            <option value="1080">1080p Full HD</option>
+            <option value="720">720p HD</option>
+            <option value="480">480p (خفيف)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Progress & Result Box -->
+      <div id="converterProgressWrap" hidden style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:6px;">
+          <span id="converterStatusText">جارٍ التحويل...</span>
+          <strong id="converterProgressPct">0%</strong>
+        </div>
+        <div class="upload-progress">
+          <div id="converterProgressBar" class="upload-progress-bar" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="converterResultCard" class="converter-result-card" hidden>
+        <div>
+          <strong id="converterResultFilename">—</strong>
+          <div id="converterResultMeta" style="font-size:0.78rem;opacity:0.76;">—</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="converterDownloadBtn" type="button" class="btn btn-primary btn-sm">💾 <span id="convDownloadLbl">تنزيل الملف</span></button>
+          <button id="converterAddLibBtn" type="button" class="btn btn-secondary btn-sm">➕ <span id="convAddLibLbl">إضافة للمكتبة</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog data-i18n="close">إغلاق</button>
+      <button id="converterStartBtn" type="button" class="btn ai-sparkle-btn">🔄 <span id="convStartLbl">بدء التحويل الآن</span></button>
+    </div>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

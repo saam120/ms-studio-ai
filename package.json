@@ -1,0 +1,15 @@
+{
+  "name": "larkpulse-player",
+  "version": "1.0.0",
+  "description": "LarkPulse — Next-gen cross-platform offline Music & Video Player (inspired by and surpassing Lark Player)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/js/app.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}
