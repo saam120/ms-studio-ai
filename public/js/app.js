@@ -156,8 +156,6 @@ class LarkPulseApp {
 
     this.renderLibrary();
     this.updateDynamicLabels();
-    this.visualizer.start();
-    this.mvVisualizer.start();
   }
 
   async loadPersistedState() {
@@ -1137,8 +1135,18 @@ class LarkPulseApp {
     document.querySelectorAll('.studio-tab').forEach((b) => b.classList.toggle('active', b.dataset.stage === stage));
     const map = { cover: 'stageCover', visualizer: 'stageVisualizer', lyrics: 'stageLyrics', video: 'stageVideo' };
     Object.entries(map).forEach(([k, id]) => $(id).classList.toggle('active', k === stage));
-    if (stage === 'visualizer') this.visualizer.resize();
-    if (stage === 'video') this.mvVisualizer.resize();
+    if (stage === 'visualizer') {
+      this.visualizer.resize();
+      this.visualizer.start();
+    } else {
+      this.visualizer.stop();
+    }
+    if (stage === 'video') {
+      this.mvVisualizer.resize();
+      this.mvVisualizer.start();
+    } else {
+      this.mvVisualizer.stop();
+    }
   }
 
   // ==================== Library Views & Rendering ====================

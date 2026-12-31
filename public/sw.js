@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'ms-studio-ai-shell-v3';
-const RUNTIME_CACHE = 'ms-studio-ai-runtime-v3';
+const SHELL_CACHE = 'ms-studio-ai-shell-v4';
+const RUNTIME_CACHE = 'ms-studio-ai-runtime-v4';
 
 const APP_SHELL_ASSETS = [
   '/',

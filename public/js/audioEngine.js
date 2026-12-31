@@ -196,7 +196,13 @@ export class AudioEngine {
         : null;
     if (!AudioCtx) return null;
 
-    const ctx = new AudioCtx();
+    // Use 'playback' latencyHint so Android WebView allocates a spacious glitch-free audio buffer (zero crackling/buzz)
+    let ctx;
+    try {
+      ctx = new AudioCtx({ latencyHint: 'playback' });
+    } catch {
+      ctx = new AudioCtx();
+    }
     this.ctx = ctx;
 
     // Merge bus for both <audio> and <video> elements
@@ -244,60 +250,76 @@ export class AudioEngine {
     this.bassFilter.gain.value = (this.bassBoostPercent / 100) * 14;
     chainTail.connect(this.bassFilter);
 
-    // Dry / Wet 3D Stereo Reverb via ConvolverNode
+    // Dry / Wet 3D Stereo Reverb — TRUE BYPASS when reverbPercent === 0 (zero mobile CPU load!)
     this.dryGain = ctx.createGain();
+    this.dryGain.gain.value = 1.0;
     this.wetGain = ctx.createGain();
+    this.wetGain.gain.value = 0.0;
     this.reverbMerge = ctx.createGain();
-    this.reverbNode = ctx.createConvolver();
-    this.reverbNode.buffer = this._createReverbImpulse(ctx, 2.2, 2.6);
+    this.reverbNode = null;
+    this._reverbConnected = false;
 
     this.bassFilter.connect(this.dryGain);
     this.dryGain.connect(this.reverbMerge);
 
-    this.bassFilter.connect(this.reverbNode);
-    this.reverbNode.connect(this.wetGain);
-    this.wetGain.connect(this.reverbMerge);
+    // AI Vocal Processor — TRUE BYPASS when vocalMode === 'normal' (zero phase artifacts or CPU load!)
+    this.vocalNormalGain = ctx.createGain();
+    this.vocalNormalGain.gain.value = 1.0;
+    this.vocalKaraokeGain = ctx.createGain();
+    this.vocalKaraokeGain.gain.value = 0.0;
+    this.vocalFocusGain = ctx.createGain();
+    this.vocalFocusGain.gain.value = 0.0;
+    this.vocalOutMerge = ctx.createGain();
+    this._vocalFxConnected = false;
+
+    this.reverbMerge.connect(this.vocalNormalGain);
+    this.vocalNormalGain.connect(this.vocalOutMerge);
 
     // Crossfade Gain (isolated from user volume/boost)
     this.crossfadeGain = ctx.createGain();
     this.crossfadeGain.gain.value = 1.0;
 
-    // Master Volume + Volume Booster (up to 300% with studio makeup loudness)
+    // Master Volume + Clean Boost Stage
     this.masterGain = ctx.createGain();
 
-    // Hi-Fi Clarity Stage: sub-sonic rumble cleanup (28Hz HPF) + crisp air shelf (9.2kHz +2dB)
-    this.rumbleFilter = ctx.createBiquadFilter();
-    this.rumbleFilter.type = 'highpass';
-    this.rumbleFilter.frequency.value = 28;
-    this.rumbleFilter.Q.value = 0.7;
-
-    this.clarityShelf = ctx.createBiquadFilter();
-    this.clarityShelf.type = 'highshelf';
-    this.clarityShelf.frequency.value = 9200;
-    this.clarityShelf.gain.value = 2.0;
-
-    // Transparent Brickwall Mastering Limiter (keeps audio loud & crystal clear without clipping)
+    // Smooth, non-pumping Mastering Limiter (250ms smooth release eliminates any fluttering/vibrations)
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -1.5;
-    this.compressor.knee.value = 4;
-    this.compressor.ratio.value = 18;
-    this.compressor.attack.value = 0.0015;
-    this.compressor.release.value = 0.085;
+    this.compressor.threshold.value = -3.0;
+    this.compressor.knee.value = 14;
+    this.compressor.ratio.value = 8;
+    this.compressor.attack.value = 0.006;
+    this.compressor.release.value = 0.25;
 
     // Real-time AnalyserNode (fftSize = 512, smoothingTimeConstant = 0.82)
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 512;
     this.analyser.smoothingTimeConstant = 0.82;
 
-    // AI Vocal Processor (Normal / Karaoke Mid-Side Removal + Bass Retention / Vocal Focus Bandpass)
-    this.vocalNormalGain = ctx.createGain();
-    this.vocalKaraokeGain = ctx.createGain();
-    this.vocalFocusGain = ctx.createGain();
-    this.vocalOutMerge = ctx.createGain();
+    // Clean audiophile signal path (zero unnecessary coloring filters)
+    this.vocalOutMerge.connect(this.crossfadeGain);
+    this.crossfadeGain.connect(this.masterGain);
+    this.masterGain.connect(this.compressor);
+    this.compressor.connect(this.analyser);
+    this.analyser.connect(ctx.destination);
 
-    // Branch A: Normal stereo pass-through
-    this.reverbMerge.connect(this.vocalNormalGain);
-    this.vocalNormalGain.connect(this.vocalOutMerge);
+    // Keep raw media elements at unity gain so masterGain handles full volume/boost smoothly
+    if (this.audioEl) this.audioEl.volume = 1.0;
+    if (this.videoEl) this.videoEl.volume = 1.0;
+
+    this.initialized = true;
+    this._applyReverbMix();
+    this._applyVocalMix();
+    this._applyMasterGain();
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  _ensureVocalFxBranches() {
+    if (this._vocalFxConnected || !this.ctx) return;
+    const ctx = this.ctx;
 
     // Branch B: Karaoke (L - R center vocal cancellation + <180Hz bass retention)
     const splitter = ctx.createChannelSplitter(2);
@@ -325,7 +347,7 @@ export class AudioEngine {
     bassKeepGain.connect(this.vocalKaraokeGain);
     this.vocalKaraokeGain.connect(this.vocalOutMerge);
 
-    // Branch C: Vocal Focus (center mono boost + 260Hz-3800Hz human vocal presence filter)
+    // Branch C: Vocal Focus (260Hz-3800Hz human vocal presence filter)
     const vocalBp = ctx.createBiquadFilter();
     vocalBp.type = 'bandpass';
     vocalBp.frequency.value = 1350;
@@ -337,28 +359,7 @@ export class AudioEngine {
     vocalBoost.connect(this.vocalFocusGain);
     this.vocalFocusGain.connect(this.vocalOutMerge);
 
-    // Connect downstream chain (Clarity -> Crossfade -> Loudness Makeup -> Brickwall Limiter -> Analyser)
-    this.vocalOutMerge.connect(this.rumbleFilter);
-    this.rumbleFilter.connect(this.clarityShelf);
-    this.clarityShelf.connect(this.crossfadeGain);
-    this.crossfadeGain.connect(this.masterGain);
-    this.masterGain.connect(this.compressor);
-    this.compressor.connect(this.analyser);
-    this.analyser.connect(ctx.destination);
-
-    // Keep raw media elements at unity gain so masterGain handles full 0..300% range
-    if (this.audioEl) this.audioEl.volume = 1.0;
-    if (this.videoEl) this.videoEl.volume = 1.0;
-
-    this.initialized = true;
-    this._applyReverbMix();
-    this._applyVocalMix();
-    this._applyMasterGain();
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    return ctx;
+    this._vocalFxConnected = true;
   }
 
   _applyVocalMix() {
@@ -366,13 +367,15 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     const amt = clamp(this.vocalIntensity, 0, 100) / 100;
     if (this.vocalMode === 'karaoke') {
+      this._ensureVocalFxBranches();
       this.vocalNormalGain.gain.setTargetAtTime(1 - amt * 0.92, t, 0.04);
-      this.vocalKaraokeGain.gain.setTargetAtTime(amt * 1.15, t, 0.04);
+      this.vocalKaraokeGain.gain.setTargetAtTime(amt * 1.1, t, 0.04);
       this.vocalFocusGain.gain.setTargetAtTime(0, t, 0.04);
     } else if (this.vocalMode === 'vocal') {
+      this._ensureVocalFxBranches();
       this.vocalNormalGain.gain.setTargetAtTime(1 - amt * 0.85, t, 0.04);
       this.vocalKaraokeGain.gain.setTargetAtTime(0, t, 0.04);
-      this.vocalFocusGain.gain.setTargetAtTime(amt * 1.15, t, 0.04);
+      this.vocalFocusGain.gain.setTargetAtTime(amt * 1.1, t, 0.04);
     } else {
       this.vocalNormalGain.gain.setTargetAtTime(1, t, 0.04);
       this.vocalKaraokeGain.gain.setTargetAtTime(0, t, 0.04);
@@ -447,10 +450,13 @@ export class AudioEngine {
   }
 
   _applyMasterGain() {
-    const STUDIO_MAKEUP_GAIN = 1.85; // +5.3 dB loud, crystal-clear output protected by transparent brickwall limiter
-    const linearGain = clamp(this.volume, 0, 1) * (clamp(this.boostPercent, 100, 300) / 100) * STUDIO_MAKEUP_GAIN;
+    // Clean, distortion-free gain staging (1.15x at 100% = pure loud headroom without pumping; scales smoothly up to 2.65x at 300%)
+    const vol = clamp(this.volume, 0, 1);
+    const boost = clamp(this.boostPercent, 100, 300);
+    const boostFactor = boost <= 100 ? 1.15 : 1.15 + ((boost - 100) / 200) * 1.5;
+    const linearGain = vol * boostFactor;
     if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(linearGain, this.ctx.currentTime, 0.015);
+      this.masterGain.gain.setTargetAtTime(linearGain, this.ctx.currentTime, 0.02);
     } else {
       this._applyFallbackElementVolume();
     }
@@ -459,9 +465,35 @@ export class AudioEngine {
   _applyReverbMix() {
     if (!this.ctx || !this.dryGain || !this.wetGain) return;
     const norm = clamp(this.reverbPercent, 0, 100) / 100;
-    const wet = norm * 0.72;
-    const dry = 1 - norm * 0.35;
     const now = this.ctx.currentTime;
+
+    if (norm <= 0.001) {
+      this.dryGain.gain.setTargetAtTime(1.0, now, 0.025);
+      this.wetGain.gain.setTargetAtTime(0.0, now, 0.025);
+      if (this._reverbConnected && this.reverbNode) {
+        try {
+          this.bassFilter.disconnect(this.reverbNode);
+          this.reverbNode.disconnect(this.wetGain);
+          this.wetGain.disconnect(this.reverbMerge);
+        } catch {}
+        this._reverbConnected = false;
+      }
+      return;
+    }
+
+    if (!this.reverbNode) {
+      this.reverbNode = this.ctx.createConvolver();
+      this.reverbNode.buffer = this._createReverbImpulse(this.ctx, 1.6, 2.8);
+    }
+    if (!this._reverbConnected) {
+      this.bassFilter.connect(this.reverbNode);
+      this.reverbNode.connect(this.wetGain);
+      this.wetGain.connect(this.reverbMerge);
+      this._reverbConnected = true;
+    }
+
+    const wet = norm * 0.65;
+    const dry = 1 - norm * 0.3;
     this.dryGain.gain.setTargetAtTime(dry, now, 0.025);
     this.wetGain.gain.setTargetAtTime(wet, now, 0.025);
   }

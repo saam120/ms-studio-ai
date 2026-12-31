@@ -980,9 +980,8 @@ function encodeStereoWavBlob(bufL, bufR) {
   writeAscii(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  // Studio RMS + Peak loudness mastering (-9.5 dBFS RMS target, 0.97 ceiling, zero harsh clipping)
+  // Pure linear peak normalization (-0.8 dBFS ceiling, zero harmonic distortion/buzz)
   let peak = 0.001;
-  let sumSq = 0;
   for (let i = 0; i < TOTAL_FRAMES; i++) {
     const l = bufL[i];
     const r = bufR[i];
@@ -990,13 +989,8 @@ function encodeStereoWavBlob(bufL, bufR) {
     const aR = r < 0 ? -r : r;
     if (aL > peak) peak = aL;
     if (aR > peak) peak = aR;
-    sumSq += l * l + r * r;
   }
-  const rms = Math.sqrt(sumSq / (TOTAL_FRAMES * 2)) || 0.001;
-  const targetRmsGain = 0.34 / rms;
-  const peakNorm = 1.15 / peak;
-  const norm = Math.min(4.2, Math.max(peakNorm, Math.min(targetRmsGain, peakNorm * 1.65)));
-  const tanhScale = 1 / Math.tanh(1.25);
+  const norm = Math.min(2.4, 0.91 / peak);
 
   const fadeInSamples = Math.floor(SAMPLE_RATE * 0.04);
   const fadeOutSamples = Math.floor(SAMPLE_RATE * 1.4);
@@ -1014,9 +1008,12 @@ function encodeStereoWavBlob(bufL, bufR) {
         env *= (TOTAL_FRAMES - i) / fadeOutSamples;
       }
 
-      // Warm musical soft-limiting for loud, crystal-clear playback
-      const sL = Math.tanh(bufL[i] * env * 1.25) * tanhScale * 0.97;
-      const sR = Math.tanh(bufR[i] * env * 1.25) * tanhScale * 0.97;
+      let sL = bufL[i] * env;
+      let sR = bufR[i] * env;
+      if (sL > 0.96) sL = 0.96;
+      else if (sL < -0.96) sL = -0.96;
+      if (sR > 0.96) sR = 0.96;
+      else if (sR < -0.96) sR = -0.96;
 
       const idx = i * 2;
       pcm[idx] = (sL * 32767) | 0;
@@ -1029,8 +1026,8 @@ function encodeStereoWavBlob(bufL, bufR) {
       if (i < fadeInSamples) env *= i / fadeInSamples;
       else if (i > fadeOutStart) env *= (TOTAL_FRAMES - i) / fadeOutSamples;
 
-      const sL = Math.tanh(bufL[i] * env * 1.25) * tanhScale * 0.97;
-      const sR = Math.tanh(bufR[i] * env * 1.25) * tanhScale * 0.97;
+      const sL = Math.max(-0.96, Math.min(0.96, bufL[i] * env));
+      const sR = Math.max(-0.96, Math.min(0.96, bufR[i] * env));
       view.setInt16(offset, (sL * 32767) | 0, true);
       view.setInt16(offset + 2, (sR * 32767) | 0, true);
       offset += 4;
